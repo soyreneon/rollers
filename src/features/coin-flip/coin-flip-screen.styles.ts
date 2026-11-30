@@ -36,10 +36,10 @@ export const styles = StyleSheet.create({
     minHeight: 300,
   },
   resultLabel: {
-    fontSize: 10,
+    fontSize: 29,
     fontWeight: "800",
     letterSpacing: 2.3,
-    marginTop: 38,
+    marginTop: 33,
   },
   actions: {
     alignItems: "center",

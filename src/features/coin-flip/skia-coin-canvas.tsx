@@ -13,6 +13,12 @@ import { useAppTheme } from "@/theme/use-app-theme";
 import { styles } from "./skia-coin-canvas.styles";
 
 const CENTER = 140;
+const SMILE_CENTER = vec(11.2, 16);
+const CASTLE_CENTER = vec(12, 14);
+const SMILE_PATH =
+  "M11.188 5.094c6.188 0 11.219 4.844 11.219 10.906s-5.031 10.906-11.219 10.906-11.188-4.844-11.188-10.906 5-10.906 11.188-10.906zM8.063 10.438h-1.281c-0.344 0-0.594 0.281-0.594 0.625v3.125c0 0.344 0.25 0.656 0.594 0.656h1.281c0.313 0 0.625-0.313 0.625-0.656v-3.125c0-0.344-0.313-0.625-0.625-0.625zM15.625 10.438h-1.281c-0.313 0-0.625 0.281-0.625 0.625v3.125c0 0.344 0.313 0.656 0.625 0.656h1.281c0.344 0 0.594-0.313 0.594-0.656v-3.125c0-0.344-0.25-0.625-0.594-0.625zM7.125 18l-1.219 0.406c-0.125 0.031-0.219 0.125-0.25 0.219-0.063 0.094-0.063 0.219-0.031 0.344s1.125 3.281 5.563 3.25c4.438 0.031 5.563-3.125 5.594-3.25s0.031-0.25-0.031-0.344c-0.031-0.094-0.156-0.188-0.281-0.219l-1.063-0.375-0.156-0.031c-0.188 0-0.344 0.156-0.406 0.313 0 0.031-0.688 1.906-3.656 1.906-2.938 0-3.594-1.813-3.625-1.906-0.063-0.156-0.25-0.313-0.438-0.313z";
+const CASTLE_PATH =
+  "M24 24h-24v-2h1v-7c-.014-.563-.427-.985-1-1v-5h2v2h2v-2h2v3h1v-6h2v2h2v-8l5 2-4 2v2h1v2h2v-2h2v6h1v-3h2v2h2v-2h2v5c-.523 0-.982.392-1 .999v7.001h1v2zm-11-1v-4c0-.552-.448-1-1-1s-1 .448-1 1v4h2zm2-13h-6v4h-5v-1h-1.764c.509.587.746 1.218.764 1.975v7.025h6v-3c0-1.656 1.344-3 3-3 1.655 0 3 1.345 3 3v3h6v-7.026c.019-.748.251-1.389.764-1.974h-1.764v1h-5v-4zm-8 9h-2v-2c0-.552.448-1 1-1s1 .448 1 1v2zm12 0h-2v-2c0-.552.448-1 1-1s1 .448 1 1v2zm-6-5h-2v-2c0-.552.448-1 1-1s1 .448 1 1v2z";
 
 type SkiaCoinCanvasProps = {
   angle: SharedValue<number>;
@@ -75,28 +81,35 @@ export default function SkiaCoinCanvas({
           cx={CENTER}
           cy={CENTER}
           r={81}
-          color={theme.colors.coin.inner}
+          color={theme.colors.background}
         />
         <Group opacity={headsOpacity}>
-          <Path
-            path={`M ${CENTER - 23} ${CENTER - 30} L ${CENTER - 23} ${CENTER + 30} M ${CENTER + 23} ${CENTER - 30} L ${CENTER + 23} ${CENTER + 30} M ${CENTER - 23} ${CENTER} L ${CENTER + 23} ${CENTER}`}
-            color={theme.colors.coin.ink}
-            strokeCap="round"
-            strokeJoin="round"
-            strokeWidth={10}
-            style="stroke"
-          />
-          {/* <path d="M12 0c6.623 0 12 5.377 12 12s-5.377 12-12 12-12-5.377-12-12 5.377-12 12-12zm0 1c6.071 0 11 4.929 11 11s-4.929 11-11 11-11-4.929-11-11 4.929-11 11-11zm-.045 17.51h-.015c-2.285 0-4.469-1.189-6.153-3.349l.789-.614c1.489 1.911 3.394 2.963 5.364 2.963h.013c1.987-.004 3.907-1.078 5.408-3.021l.791.611c-1.693 2.194-3.894 3.405-6.197 3.41zm-3.468-10.01c.552 0 1 .448 1 1s-.448 1-1 1-1-.448-1-1 .448-1 1-1zm7.013 0c.552 0 1 .448 1 1s-.448 1-1 1-1-.448-1-1 .448-1 1-1z"/> */}
+          <Group
+            transform={[
+              { translateX: CENTER - SMILE_CENTER.x },
+              { translateY: CENTER - SMILE_CENTER.y },
+            ]}
+          >
+            <Group origin={SMILE_CENTER} transform={[{ scale: 7.5 }]}>
+              <Path path={SMILE_PATH} color={theme.colors.coin.accent} />
+            </Group>
+          </Group>
         </Group>
         <Group opacity={tailsOpacity}>
-          <Path
-            path={`M ${CENTER - 29} ${CENTER - 25} L ${CENTER + 29} ${CENTER - 25} M ${CENTER} ${CENTER - 25} L ${CENTER} ${CENTER + 30}`}
-            color={theme.colors.coin.ink}
-            strokeCap="round"
-            strokeJoin="round"
-            strokeWidth={10}
-            style="stroke"
-          />
+          <Group
+            transform={[
+              { translateX: CENTER - CASTLE_CENTER.x },
+              { translateY: CENTER - CASTLE_CENTER.y },
+            ]}
+          >
+            <Group origin={CASTLE_CENTER} transform={[{ scale: 4.5 }]}>
+              <Path
+                path={CASTLE_PATH}
+                fillType="evenOdd"
+                color={theme.colors.coin.accent}
+              />
+            </Group>
+          </Group>
         </Group>
       </Group>
     </Canvas>

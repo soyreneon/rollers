@@ -32,7 +32,7 @@ const es: Record<TranslationKey, string> = {
   "coin.tails": "CRUZ",
   "coin.inAir": "EN EL AIRE...",
   "coin.waiting": "ESPERANDO TU JUGADA",
-  "coin.result": "RESULTADO: {result}",
+  "coin.result": "{result}",
   "coin.accessibility": "Lanzar la moneda",
   "coin.flipping": "LANZANDO...",
   "coin.flipButton": "LANZAR MONEDA",

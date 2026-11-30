@@ -1,5 +1,6 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -30,9 +31,17 @@ import { styles } from "./roulette-screen.styles";
 const DEFAULT_OPTIONS = Array.from({ length: 4 }, (_, number) =>
   String(number + 1),
 );
+const STORAGE_KEY = "rollers.roulette-options";
 
 function chooseOption(options: string[]) {
   return options[Math.floor(Math.random() * options.length)];
+}
+
+function isOptionList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((option) => typeof option === "string" && option.trim() !== "")
+  );
 }
 
 export default function RouletteScreen() {
@@ -40,11 +49,52 @@ export default function RouletteScreen() {
   const theme = useAppTheme();
   const rotation = useSharedValue(0);
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const [customName, setCustomName] = useState("");
   const [duplicateName, setDuplicateName] = useState(false);
   const [addNameVisible, setAddNameVisible] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [spinning, setSpinning] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((savedOptions) => {
+        if (!active) return;
+
+        if (savedOptions !== null) {
+          try {
+            const parsed: unknown = JSON.parse(savedOptions);
+            if (isOptionList(parsed)) {
+              setOptions(parsed);
+            } else {
+              console.error("Saved roulette options have an invalid format.");
+            }
+          } catch (error) {
+            console.error("Unable to parse saved roulette options.", error);
+          }
+        }
+
+        setOptionsLoaded(true);
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to load saved roulette options.", error);
+        if (active) setOptionsLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveOptions = (nextOptions: string[]) => {
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextOptions)).catch(
+      (error: unknown) => {
+        console.error("Unable to save roulette options.", error);
+      },
+    );
+  };
 
   const finishSpin = useCallback((nextResult: string) => {
     setResult(nextResult);
@@ -74,7 +124,9 @@ export default function RouletteScreen() {
       return;
     }
 
-    setOptions((currentOptions) => [...currentOptions, name]);
+    const nextOptions = [...options, name];
+    setOptions(nextOptions);
+    saveOptions(nextOptions);
     closeAddName();
   };
 
@@ -85,9 +137,9 @@ export default function RouletteScreen() {
   };
 
   const removeName = (nameToRemove: string) => {
-    setOptions((currentOptions) =>
-      currentOptions.filter((option) => option !== nameToRemove),
-    );
+    const nextOptions = options.filter((option) => option !== nameToRemove);
+    setOptions(nextOptions);
+    saveOptions(nextOptions);
     if (result === nameToRemove) setResult(null);
   };
 
@@ -174,13 +226,13 @@ export default function RouletteScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("roulette.addNameAccessibility")}
-              disabled={spinning}
+              disabled={spinning || !optionsLoaded}
               onPress={() => setAddNameVisible(true)}
               style={({ pressed }) => [
                 styles.openAddButton,
                 { backgroundColor: theme.colors.dice.accent },
                 pressed && styles.buttonPressed,
-                spinning && styles.buttonDisabled,
+                (spinning || !optionsLoaded) && styles.buttonDisabled,
               ]}
             >
               <Text style={styles.openAddButtonText}>+</Text>
@@ -192,10 +244,13 @@ export default function RouletteScreen() {
                 accessibilityLabel={t("roulette.removeName", {
                   name: option,
                 })}
+                accessibilityState={{ disabled: !optionsLoaded }}
+                disabled={!optionsLoaded}
                 onPress={() => removeName(option)}
                 style={[
                   styles.optionChip,
                   { borderColor: theme.colors.dice.accent },
+                  !optionsLoaded && styles.buttonDisabled,
                 ]}
               >
                 <Text
@@ -215,7 +270,7 @@ export default function RouletteScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("roulette.accessibility")}
-            disabled={spinning}
+            disabled={spinning || !optionsLoaded}
             onPress={spin}
             style={({ pressed }) => [
               styles.spinButton,
@@ -223,8 +278,8 @@ export default function RouletteScreen() {
                 backgroundColor: theme.colors.dice.accent,
                 shadowColor: theme.colors.dice.accent,
               },
-              pressed && !spinning && styles.buttonPressed,
-              spinning && styles.buttonDisabled,
+              pressed && !spinning && optionsLoaded && styles.buttonPressed,
+              (spinning || !optionsLoaded) && styles.buttonDisabled,
             ]}
           >
             <Text style={styles.spinButtonText}>
@@ -328,13 +383,14 @@ export default function RouletteScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("roulette.addNameAccessibility")}
-                disabled={spinning || !customName.trim()}
+                disabled={spinning || !optionsLoaded || !customName.trim()}
                 onPress={addName}
                 style={({ pressed }) => [
                   styles.addButton,
                   { backgroundColor: theme.colors.dice.accent },
                   pressed && styles.buttonPressed,
-                  (!customName.trim() || spinning) && styles.buttonDisabled,
+                  (!customName.trim() || spinning || !optionsLoaded) &&
+                    styles.buttonDisabled,
                 ]}
               >
                 <Text style={styles.addButtonText}>

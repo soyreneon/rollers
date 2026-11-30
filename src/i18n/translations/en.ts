@@ -30,7 +30,7 @@ const en = {
   "coin.tails": "TAILS",
   "coin.inAir": "IN THE AIR...",
   "coin.waiting": "YOUR CALL IS WAITING",
-  "coin.result": "RESULT: {result}",
+  "coin.result": "{result}",
   "coin.accessibility": "Flip the coin",
   "coin.flipping": "FLIPPING...",
   "coin.flipButton": "FLIP COIN",

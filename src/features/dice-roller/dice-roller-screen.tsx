@@ -1,5 +1,6 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -30,6 +31,11 @@ const countAccessibilityLabels = [
   "dice.countTwoAccessibility",
   "dice.countThreeAccessibility",
 ] as const;
+const DICE_COUNT_STORAGE_KEY = "rollers.dice-count";
+
+function isDiceCount(value: unknown): value is 1 | 2 | 3 {
+  return value === 1 || value === 2 || value === 3;
+}
 
 function getDieResult(): number {
   return Math.floor(Math.random() * 6) + 1;
@@ -72,12 +78,54 @@ export default function DiceRollerScreen() {
   const remainingDice = useSharedValue(0);
   const [results, setResults] = useState([1]);
   const [diceCount, setDiceCount] = useState(1);
+  const [diceCountLoaded, setDiceCountLoaded] = useState(false);
   const [rolling, setRolling] = useState(false);
   const availableWidth = Math.min(width, 500) - 48;
   const dieSize =
     diceCount === 1
       ? Math.min(280, availableWidth)
       : Math.min(190, (availableWidth - 12) / 2);
+
+  useEffect(() => {
+    let active = true;
+
+    AsyncStorage.getItem(DICE_COUNT_STORAGE_KEY)
+      .then((savedCount) => {
+        if (!active) return;
+
+        if (savedCount !== null) {
+          try {
+            const parsed: unknown = JSON.parse(savedCount);
+            if (isDiceCount(parsed)) {
+              setDiceCount(parsed);
+              setResults(Array.from({ length: parsed }, () => 1));
+            } else {
+              console.error("Saved dice count has an invalid format.");
+            }
+          } catch (error) {
+            console.error("Unable to parse saved dice count.", error);
+          }
+        }
+
+        setDiceCountLoaded(true);
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to load saved dice count.", error);
+        if (active) setDiceCountLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveDiceCount = (count: number) => {
+    AsyncStorage.setItem(DICE_COUNT_STORAGE_KEY, JSON.stringify(count)).catch(
+      (error: unknown) => {
+        console.error("Unable to save dice count.", error);
+      },
+    );
+  };
 
   const finishRoll = useCallback((nextResults: number[]) => {
     setResults(nextResults);
@@ -169,11 +217,12 @@ export default function DiceRollerScreen() {
                 accessibilityLabel={t(countAccessibilityLabels[count - 1])}
                 accessibilityState={{
                   selected: count === diceCount,
-                  disabled: rolling,
+                  disabled: rolling || !diceCountLoaded,
                 }}
-                disabled={rolling}
+                disabled={rolling || !diceCountLoaded}
                 onPress={() => {
                   setDiceCount(count);
+                  saveDiceCount(count);
                   setResults((currentResults) =>
                     Array.from(
                       { length: count },
@@ -188,7 +237,7 @@ export default function DiceRollerScreen() {
                     borderColor: theme.colors.dice.accent,
                   },
                   pressed && !rolling && styles.buttonPressed,
-                  rolling && styles.buttonDisabled,
+                  (rolling || !diceCountLoaded) && styles.buttonDisabled,
                 ]}
               >
                 <Text
@@ -229,7 +278,7 @@ export default function DiceRollerScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("dice.accessibility")}
-            disabled={rolling}
+            disabled={rolling || !diceCountLoaded}
             onPress={rollDie}
             style={({ pressed }) => [
               styles.rollButton,
@@ -237,8 +286,8 @@ export default function DiceRollerScreen() {
                 backgroundColor: theme.colors.dice.accent,
                 shadowColor: theme.colors.dice.accent,
               },
-              pressed && !rolling && styles.buttonPressed,
-              rolling && styles.buttonDisabled,
+              pressed && !rolling && diceCountLoaded && styles.buttonPressed,
+              (rolling || !diceCountLoaded) && styles.buttonDisabled,
             ]}
           >
             <Text style={styles.rollButtonText}>
