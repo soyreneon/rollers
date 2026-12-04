@@ -1,4 +1,4 @@
-import { Canvas, Circle, Group, Path } from "@shopify/react-native-skia";
+import { Canvas, Circle, Group, Path, Skia } from "@shopify/react-native-skia";
 import { useMemo } from "react";
 import { useDerivedValue, type SharedValue } from "react-native-reanimated";
 
@@ -10,64 +10,66 @@ const CANVAS_SIZE = 280;
 const CAMERA_DISTANCE = 5;
 const DIE_RADIUS = 62;
 const PIP_RADIUS = 0.14;
-const PIP_SEGMENTS = 12;
+const PIP_SEGMENTS = 16;
+// Under perspective, a face is visible only if normal.z > 1 / CAMERA_DISTANCE.
+const VISIBILITY_THRESHOLD = 1 / CAMERA_DISTANCE;
 
 type Vector3 = readonly [number, number, number];
+type Tone = "face" | "faceDark" | "faceLight";
+type PathBuilder = ReturnType<typeof Skia.PathBuilder.Make>;
 
-type Face = {
+type FaceDefinition = {
   value: number;
   normal: Vector3;
   horizontal: Vector3;
   vertical: Vector3;
-  color: string;
+  tone: Tone;
 };
 
-function getFaces(theme: ReturnType<typeof useAppTheme>): Face[] {
-  return [
-    {
-      value: 1,
-      normal: [0, 0, 1],
-      horizontal: [1, 0, 0],
-      vertical: [0, 1, 0],
-      color: theme.colors.dice.face,
-    },
-    {
-      value: 6,
-      normal: [0, 0, -1],
-      horizontal: [-1, 0, 0],
-      vertical: [0, 1, 0],
-      color: theme.colors.dice.faceDark,
-    },
-    {
-      value: 3,
-      normal: [1, 0, 0],
-      horizontal: [0, 0, -1],
-      vertical: [0, 1, 0],
-      color: theme.colors.dice.faceLight,
-    },
-    {
-      value: 4,
-      normal: [-1, 0, 0],
-      horizontal: [0, 0, 1],
-      vertical: [0, 1, 0],
-      color: theme.colors.dice.faceDark,
-    },
-    {
-      value: 2,
-      normal: [0, 1, 0],
-      horizontal: [1, 0, 0],
-      vertical: [0, 0, -1],
-      color: theme.colors.dice.faceLight,
-    },
-    {
-      value: 5,
-      normal: [0, -1, 0],
-      horizontal: [1, 0, 0],
-      vertical: [0, 0, 1],
-      color: theme.colors.dice.face,
-    },
-  ];
-}
+const FACE_DEFINITIONS: readonly FaceDefinition[] = [
+  {
+    value: 1,
+    normal: [0, 0, 1],
+    horizontal: [1, 0, 0],
+    vertical: [0, 1, 0],
+    tone: "face",
+  },
+  {
+    value: 6,
+    normal: [0, 0, -1],
+    horizontal: [-1, 0, 0],
+    vertical: [0, 1, 0],
+    tone: "faceDark",
+  },
+  {
+    value: 3,
+    normal: [1, 0, 0],
+    horizontal: [0, 0, -1],
+    vertical: [0, 1, 0],
+    tone: "faceLight",
+  },
+  {
+    value: 4,
+    normal: [-1, 0, 0],
+    horizontal: [0, 0, 1],
+    vertical: [0, 1, 0],
+    tone: "faceDark",
+  },
+  {
+    value: 2,
+    normal: [0, 1, 0],
+    horizontal: [1, 0, 0],
+    vertical: [0, 0, -1],
+    tone: "faceLight",
+  },
+  {
+    value: 5,
+    normal: [0, -1, 0],
+    horizontal: [1, 0, 0],
+    vertical: [0, 0, 1],
+    tone: "face",
+  },
+];
 
 const PIP_POSITIONS: Record<number, readonly (readonly [number, number])[]> = {
   1: [[0, 0]],
@@ -103,6 +105,100 @@ const PIP_POSITIONS: Record<number, readonly (readonly [number, number])[]> = {
   ],
 };
 
+function localPoint(def: FaceDefinition, h: number, v: number): Vector3 {
+  return [
+    def.normal[0] + def.horizontal[0] * h + def.vertical[0] * v,
+    def.normal[1] + def.horizontal[1] * h + def.vertical[1] * v,
+    def.normal[2] + def.horizontal[2] * h + def.vertical[2] * v,
+  ];
+}
+
+// Static geometry: computed once at module level, never per frame.
+const FACE_GEOMETRY = FACE_DEFINITIONS.map((def) => ({
+  normal: def.normal,
+  corners: (
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const
+  ).map(([h, v]) => localPoint(def, h, v)),
+  pips: PIP_POSITIONS[def.value].map(([ph, pv]) =>
+    Array.from({ length: PIP_SEGMENTS }, (_, i) => {
+      const angle = (i / PIP_SEGMENTS) * Math.PI * 2;
+      return localPoint(
+        def,
+        ph + Math.cos(angle) * PIP_RADIUS,
+        pv + Math.sin(angle) * PIP_RADIUS,
+      );
+    }),
+  ),
+}));
+
+type View = {
+  cosX: number;
+  sinX: number;
+  cosY: number;
+  sinY: number;
+  radius: number;
+  center: number;
+};
+
+function createView(
+  rotationX: number,
+  rotationY: number,
+  scale: number,
+  size: number,
+): View {
+  "worklet";
+  return {
+    cosX: Math.cos(rotationX),
+    sinX: Math.sin(rotationX),
+    cosY: Math.cos(rotationY),
+    sinY: Math.sin(rotationY),
+    radius: ((DIE_RADIUS * size) / CANVAS_SIZE) * scale,
+    center: size / 2,
+  };
+}
+
+function rotatedZ(view: View, p: Vector3): number {
+  "worklet";
+  const z = p[1] * view.sinX + p[2] * view.cosX;
+  return -p[0] * view.sinY + z * view.cosY;
+}
+
+function isFaceVisible(view: View, normal: Vector3): boolean {
+  "worklet";
+  return rotatedZ(view, normal) > VISIBILITY_THRESHOLD;
+}
+
+function project(view: View, p: Vector3): readonly [number, number] {
+  "worklet";
+  const y = p[1] * view.cosX - p[2] * view.sinX;
+  const z = p[1] * view.sinX + p[2] * view.cosX;
+  const x = p[0] * view.cosY + z * view.sinY;
+  const zr = -p[0] * view.sinY + z * view.cosY;
+  const perspective = CAMERA_DISTANCE / (CAMERA_DISTANCE - zr);
+  const k = perspective * view.radius;
+  return [view.center + x * k, view.center - y * k];
+}
+
+function addPolygon(
+  builder: PathBuilder,
+  view: View,
+  points: readonly Vector3[],
+) {
+  "worklet";
+  const first = project(view, points[0]);
+  builder.moveTo(first[0], first[1]);
+  for (let i = 1; i < points.length; i += 1) {
+    const p = project(view, points[i]);
+    builder.lineTo(p[0], p[1]);
+  }
+  builder.close();
+}
+
 type SkiaDieCanvasProps = {
   rotationX: SharedValue<number>;
   rotationY: SharedValue<number>;
@@ -111,154 +207,58 @@ type SkiaDieCanvasProps = {
   accessibilityLabel: string;
 };
 
-function facePoint(face: Face, horizontal: number, vertical: number): Vector3 {
-  "worklet";
-  return [
-    face.normal[0] +
-      face.horizontal[0] * horizontal +
-      face.vertical[0] * vertical,
-    face.normal[1] +
-      face.horizontal[1] * horizontal +
-      face.vertical[1] * vertical,
-    face.normal[2] +
-      face.horizontal[2] * horizontal +
-      face.vertical[2] * vertical,
-  ];
-}
-
-function rotatePoint(
-  point: Vector3,
-  rotationX: number,
-  rotationY: number,
-): Vector3 {
-  "worklet";
-  const cosX = Math.cos(rotationX);
-  const sinX = Math.sin(rotationX);
-  const y = point[1] * cosX - point[2] * sinX;
-  const z = point[1] * sinX + point[2] * cosX;
-  const cosY = Math.cos(rotationY);
-  const sinY = Math.sin(rotationY);
-  return [point[0] * cosY + z * sinY, y, -point[0] * sinY + z * cosY];
-}
-
-function projectPoint(
-  point: Vector3,
-  rotationX: number,
-  rotationY: number,
-  scale: number,
-  size: number,
-): readonly [number, number] {
-  "worklet";
-  const rotated = rotatePoint(point, rotationX, rotationY);
-  const perspective = CAMERA_DISTANCE / (CAMERA_DISTANCE - rotated[2]);
-  const dieRadius = (DIE_RADIUS * size) / CANVAS_SIZE;
-  const center = size / 2;
-  return [
-    center + rotated[0] * perspective * dieRadius * scale,
-    center - rotated[1] * perspective * dieRadius * scale,
-  ];
-}
-
-function makeFacePath(
-  face: Face,
-  rotationX: number,
-  rotationY: number,
-  scale: number,
-  size: number,
-): string {
-  "worklet";
-  const corners = [
-    facePoint(face, -1, -1),
-    facePoint(face, 1, -1),
-    facePoint(face, 1, 1),
-    facePoint(face, -1, 1),
-  ];
-  const first = projectPoint(corners[0], rotationX, rotationY, scale, size);
-  let path = `M ${first[0]} ${first[1]}`;
-  for (let index = 1; index < corners.length; index += 1) {
-    const point = projectPoint(
-      corners[index],
-      rotationX,
-      rotationY,
-      scale,
-      size,
-    );
-    path += ` L ${point[0]} ${point[1]}`;
-  }
-  return `${path} Z`;
-}
-
-function makePipsPath(
-  face: Face,
-  rotationX: number,
-  rotationY: number,
-  scale: number,
-  size: number,
-): string {
-  "worklet";
-  let path = "";
-  const positions = PIP_POSITIONS[face.value];
-
-  for (const [horizontal, vertical] of positions) {
-    for (let segment = 0; segment <= PIP_SEGMENTS; segment += 1) {
-      const angle = (segment / PIP_SEGMENTS) * Math.PI * 2;
-      const point = facePoint(
-        face,
-        horizontal + Math.cos(angle) * PIP_RADIUS,
-        vertical + Math.sin(angle) * PIP_RADIUS,
-      );
-      const projected = projectPoint(point, rotationX, rotationY, scale, size);
-      path += `${segment === 0 ? "M" : "L"} ${projected[0]} ${projected[1]} `;
-    }
-    path += "Z ";
-  }
-  return path;
-}
-
-function faceOpacity(face: Face, rotationX: number, rotationY: number): number {
-  "worklet";
-  return rotatePoint(face.normal, rotationX, rotationY)[2] > 0.001 ? 1 : 0;
-}
-
 function DieFace({
-  face,
-  accent,
+  index,
+  color,
   ink,
   rotationX,
   rotationY,
   scale,
   size,
 }: {
-  face: Face;
-  accent: string;
+  index: number;
+  color: string;
   ink: string;
   rotationX: SharedValue<number>;
   rotationY: SharedValue<number>;
   scale: SharedValue<number>;
   size: number;
 }) {
-  const facePath = useDerivedValue(() =>
-    makeFacePath(face, rotationX.value, rotationY.value, scale.value, size),
-  );
-  const pipsPath = useDerivedValue(() =>
-    makePipsPath(face, rotationX.value, rotationY.value, scale.value, size),
-  );
-  const opacity = useDerivedValue(() =>
-    faceOpacity(face, rotationX.value, rotationY.value),
-  );
+  const facePath = useDerivedValue(() => {
+    const builder = Skia.PathBuilder.Make();
+    const view = createView(
+      rotationX.value,
+      rotationY.value,
+      scale.value,
+      size,
+    );
+    const geometry = FACE_GEOMETRY[index];
+    if (isFaceVisible(view, geometry.normal)) {
+      addPolygon(builder, view, geometry.corners);
+    }
+    return builder.build();
+  });
+
+  const pipsPath = useDerivedValue(() => {
+    const builder = Skia.PathBuilder.Make();
+    const view = createView(
+      rotationX.value,
+      rotationY.value,
+      scale.value,
+      size,
+    );
+    const geometry = FACE_GEOMETRY[index];
+    if (isFaceVisible(view, geometry.normal)) {
+      for (const pip of geometry.pips) addPolygon(builder, view, pip);
+    }
+    return builder.build();
+  });
 
   return (
-    <Group opacity={opacity}>
-      <Path path={facePath} color={face.color} />
-      <Path
-        path={facePath}
-        color={accent}
-        strokeJoin="round"
-        strokeWidth={(7.2 * size) / CANVAS_SIZE}
-        style="stroke"
-      />
+    <>
+      <Path path={facePath} color={color} />
       <Path path={pipsPath} color={ink} />
-    </Group>
+    </>
   );
 }
 
@@ -270,13 +270,34 @@ export default function SkiaDieCanvas({
   accessibilityLabel,
 }: SkiaDieCanvasProps) {
   const theme = useAppTheme();
-  const faces = useMemo(() => getFaces(theme), [theme]);
+  const colors = useMemo(
+    () => FACE_DEFINITIONS.map((def) => theme.colors.dice[def.tone]),
+    [theme],
+  );
+
+  // Closed outline of every visible face: proper joins, and nothing is
+  // drawn for faces hidden from the camera.
+  const edgesPath = useDerivedValue(() => {
+    const builder = Skia.PathBuilder.Make();
+    const view = createView(
+      rotationX.value,
+      rotationY.value,
+      scale.value,
+      size,
+    );
+    for (const geometry of FACE_GEOMETRY) {
+      if (isFaceVisible(view, geometry.normal)) {
+        addPolygon(builder, view, geometry.corners);
+      }
+    }
+    return builder.build();
+  });
 
   return (
     <Canvas
       accessible
       accessibilityLabel={accessibilityLabel}
-      style={[styles.canvas, { width: size, height: size }]}
+      style={{ ...styles.canvas, width: size, height: size }}
     >
       <Group opacity={0.42}>
         <Circle
@@ -286,11 +307,11 @@ export default function SkiaDieCanvas({
           color={theme.colors.dice.glow}
         />
       </Group>
-      {faces.map((face) => (
+      {FACE_DEFINITIONS.map((def, index) => (
         <DieFace
-          key={face.value}
-          face={face}
-          accent={theme.colors.dice.accent}
+          key={def.value}
+          index={index}
+          color={colors[index]}
           ink={theme.colors.dice.ink}
           rotationX={rotationX}
           rotationY={rotationY}
@@ -298,6 +319,14 @@ export default function SkiaDieCanvas({
           size={size}
         />
       ))}
+      <Path
+        path={edgesPath}
+        color={theme.colors.dice.accent}
+        strokeJoin="round"
+        strokeCap="round"
+        strokeWidth={(7.2 * size) / CANVAS_SIZE}
+        style="stroke"
+      />
     </Canvas>
   );
 }
