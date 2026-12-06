@@ -3,8 +3,11 @@ import { StyleSheet } from "react-native";
 import { theme } from "@/theme";
 
 export const styles = StyleSheet.create({
-  screen: {
+  scrollView: {
     flex: 1,
+  },
+  screen: {
+    flexGrow: 1,
     justifyContent: "space-between",
     paddingTop: 10,
     paddingBottom: 28,

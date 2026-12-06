@@ -5,10 +5,14 @@ import type { SharedValue } from "react-native-reanimated";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useAppTheme } from "@/theme/use-app-theme";
 
+import type { DieSides } from "./dice-geometry";
+
 type SkiaDieProps = {
   rotationX: SharedValue<number>;
   rotationY: SharedValue<number>;
+  rotationZ: SharedValue<number>;
   scale: SharedValue<number>;
+  sides: DieSides;
   size: number;
   accessibilityLabel: string;
 };
