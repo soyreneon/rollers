@@ -3,6 +3,49 @@ import { StyleSheet } from "react-native";
 import { theme } from "@/theme";
 
 export const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  backgroundDecorations: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  backgroundDecoration: {
+    position: "absolute",
+  },
+  decorationTopLeft: {
+    left: -16,
+    top: "16%",
+    transform: [{ rotate: "24deg" }],
+  },
+  decorationTopRight: {
+    right: -14,
+    top: "25%",
+    transform: [{ rotate: "-52deg" }, { scaleX: -1 }],
+  },
+  decorationMiddleLeft: {
+    left: 148,
+    top: "22%",
+    transform: [{ rotate: "48deg" }, { scaleX: -1 }],
+  },
+  decorationMiddleRight: {
+    right: 210,
+    top: "89%",
+    transform: [{ rotate: "-68deg" }],
+  },
+  decorationBottomLeft: {
+    left: -12,
+    top: "74%",
+    transform: [{ rotate: "-22deg" }, { scaleX: -1 }],
+  },
+  decorationBottomRight: {
+    right: -14,
+    top: "86%",
+    transform: [{ rotate: "62deg" }],
+  },
   content: {
     flexGrow: 1,
     paddingTop: 16,
@@ -20,11 +63,6 @@ export const styles = StyleSheet.create({
     borderRadius: 11,
     justifyContent: "center",
     alignItems: "center",
-  },
-  brandMarkText: {
-    color: theme.colors.background,
-    fontSize: 20,
-    fontWeight: "900",
   },
   brandName: {
     color: theme.colors.foreground,

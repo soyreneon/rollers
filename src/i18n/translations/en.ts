@@ -78,7 +78,14 @@ const en = {
   "roulette.subtitle": "Spin the wheel and see where it lands.",
   "roulette.waiting": "THE WHEEL IS YOURS",
   "roulette.spinning": "SPINNING...",
-  "roulette.optionsLabel": "OPTIONS · TAP A NAME TO REMOVE IT",
+  "roulette.spinAllButton": "SPIN",
+  "roulette.spinAllAccessibility": "Spin roulette",
+  "roulette.optionsLabel": "OPTIONS · TAP TO REMOVE",
+  "roulette.listLabel": "LIST {number}",
+  "roulette.selectListAccessibility": "Select list {number}",
+  "roulette.addListAccessibility": "Add an option list",
+  "roulette.removeListButton": "REMOVE LIST",
+  "roulette.removeListAccessibility": "Remove list {number}",
   "roulette.addNameTitle": "ADD A NAME",
   "roulette.cancelButton": "CANCEL",
   "roulette.closeAddNameAccessibility": "Close add name dialog",
@@ -90,7 +97,7 @@ const en = {
   "roulette.removeName": "Remove {name} from roulette",
   "roulette.accessibility": "Spin the roulette wheel",
   "roulette.spinButton": "SPIN ROULETTE",
-  "roulette.helper": "NUMBERS 0–36 · ADD NAMES ABOVE",
+  "roulette.helper": "ADD OPTIONS ABOVE · SPIN TO PICK",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -23,7 +23,7 @@ import Svg, { Circle, G, Line } from "react-native-svg";
 import { BackButton } from "@/components/atoms/back-button";
 import { ScreenFrame } from "@/components/templates/screen-frame";
 import { useTranslation } from "@/i18n/use-translation";
-import { Roulette } from "@/icons";
+import { Ribbon, Roulette } from "@/icons";
 import { useAppTheme } from "@/theme/use-app-theme";
 
 import { styles } from "./roulette-screen.styles";
@@ -32,6 +32,22 @@ const DEFAULT_OPTIONS = Array.from({ length: 4 }, (_, number) =>
   String(number + 1),
 );
 const STORAGE_KEY = "rollers.roulette-options";
+const MAX_LISTS = 3;
+
+type RouletteConfig = {
+  lists: string[][];
+  activeListIndex: number;
+};
+
+type RouletteResult = {
+  listIndex: number;
+  option: string;
+};
+
+const DEFAULT_CONFIG: RouletteConfig = {
+  lists: [DEFAULT_OPTIONS],
+  activeListIndex: 0,
+};
 
 function chooseOption(options: string[]) {
   return options[Math.floor(Math.random() * options.length)];
@@ -44,16 +60,33 @@ function isOptionList(value: unknown): value is string[] {
   );
 }
 
+function isRouletteConfig(value: unknown): value is RouletteConfig {
+  if (typeof value !== "object" || value === null) return false;
+
+  const config = value as Partial<RouletteConfig>;
+  const activeListIndex = config.activeListIndex;
+  return (
+    Array.isArray(config.lists) &&
+    config.lists.length > 0 &&
+    config.lists.length <= MAX_LISTS &&
+    config.lists.every(isOptionList) &&
+    typeof activeListIndex === "number" &&
+    Number.isInteger(activeListIndex) &&
+    activeListIndex >= 0 &&
+    activeListIndex < config.lists.length
+  );
+}
+
 export default function RouletteScreen() {
   const t = useTranslation();
   const theme = useAppTheme();
   const rotation = useSharedValue(0);
-  const [options, setOptions] = useState(DEFAULT_OPTIONS);
+  const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [optionsLoaded, setOptionsLoaded] = useState(false);
   const [customName, setCustomName] = useState("");
   const [duplicateName, setDuplicateName] = useState(false);
   const [addNameVisible, setAddNameVisible] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<RouletteResult[] | null>(null);
   const [spinning, setSpinning] = useState(false);
 
   useEffect(() => {
@@ -66,13 +99,15 @@ export default function RouletteScreen() {
         if (savedOptions !== null) {
           try {
             const parsed: unknown = JSON.parse(savedOptions);
-            if (isOptionList(parsed)) {
-              setOptions(parsed);
+            if (isRouletteConfig(parsed)) {
+              setConfig(parsed);
+            } else if (isOptionList(parsed)) {
+              setConfig({ lists: [parsed], activeListIndex: 0 });
             } else {
-              console.error("Saved roulette options have an invalid format.");
+              console.error("Saved roulette settings have an invalid format.");
             }
           } catch (error) {
-            console.error("Unable to parse saved roulette options.", error);
+            console.error("Unable to parse saved roulette settings.", error);
           }
         }
 
@@ -88,23 +123,29 @@ export default function RouletteScreen() {
     };
   }, []);
 
-  const saveOptions = (nextOptions: string[]) => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextOptions)).catch(
+  const options = config.lists[config.activeListIndex] ?? [];
+  const hasOptions = config.lists.some((list) => list.length > 0);
+
+  const saveConfig = (nextConfig: RouletteConfig) => {
+    setConfig(nextConfig);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextConfig)).catch(
       (error: unknown) => {
-        console.error("Unable to save roulette options.", error);
+        console.error("Unable to save roulette settings.", error);
       },
     );
   };
 
-  const finishSpin = useCallback((nextResult: string) => {
+  const finishSpin = useCallback((nextResult: RouletteResult[]) => {
     setResult(nextResult);
     setSpinning(false);
   }, []);
 
   const spin = () => {
-    if (spinning || options.length === 0) return;
+    if (spinning || !hasOptions) return;
 
-    const nextResult = chooseOption(options);
+    const nextResult = config.lists.flatMap((list, listIndex) =>
+      list.length > 0 ? [{ listIndex, option: chooseOption(list) }] : [],
+    );
     setResult(null);
     setSpinning(true);
     rotation.value = withTiming(
@@ -124,9 +165,9 @@ export default function RouletteScreen() {
       return;
     }
 
-    const nextOptions = [...options, name];
-    setOptions(nextOptions);
-    saveOptions(nextOptions);
+    const nextLists = [...config.lists];
+    nextLists[config.activeListIndex] = [...options, name];
+    saveConfig({ ...config, lists: nextLists });
     closeAddName();
   };
 
@@ -137,10 +178,50 @@ export default function RouletteScreen() {
   };
 
   const removeName = (nameToRemove: string) => {
-    const nextOptions = options.filter((option) => option !== nameToRemove);
-    setOptions(nextOptions);
-    saveOptions(nextOptions);
-    if (result === nameToRemove) setResult(null);
+    const nextLists = [...config.lists];
+    nextLists[config.activeListIndex] = options.filter(
+      (option) => option !== nameToRemove,
+    );
+    saveConfig({ ...config, lists: nextLists });
+    if (
+      result?.some(
+        (item) =>
+          item.listIndex === config.activeListIndex &&
+          item.option === nameToRemove,
+      )
+    ) {
+      setResult(null);
+    }
+  };
+
+  const addList = () => {
+    if (config.lists.length >= MAX_LISTS || spinning || !optionsLoaded) return;
+
+    const nextLists = [...config.lists, []];
+    saveConfig({
+      lists: nextLists,
+      activeListIndex: nextLists.length - 1,
+    });
+    setResult(null);
+  };
+
+  const removeActiveList = () => {
+    if (config.lists.length <= 1 || spinning || !optionsLoaded) return;
+
+    const nextLists = config.lists.filter(
+      (_, index) => index !== config.activeListIndex,
+    );
+    const nextIndex =
+      config.activeListIndex === 0 ? 0 : config.activeListIndex - 1;
+    saveConfig({ lists: nextLists, activeListIndex: nextIndex });
+    setResult(null);
+  };
+
+  const selectList = (index: number) => {
+    if (index === config.activeListIndex || spinning || !optionsLoaded) return;
+
+    saveConfig({ ...config, activeListIndex: index });
+    setResult(null);
   };
 
   const wheelStyle = useAnimatedStyle(() => ({
@@ -169,7 +250,7 @@ export default function RouletteScreen() {
         <View style={styles.stage}>
           <View style={styles.wheel}>
             <Roulette
-              size={220}
+              size={168}
               color={theme.colors.dice.accent}
               strokeColor={theme.colors.background}
             />
@@ -206,18 +287,147 @@ export default function RouletteScreen() {
               </Svg>
             </Animated.View>
           </View>
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[styles.result, { color: theme.colors.dice.accent }]}
-          >
-            {spinning
-              ? t("roulette.spinning")
-              : (result ?? t("roulette.waiting"))}
-          </Text>
+          <View accessibilityLiveRegion="polite" style={styles.results}>
+            {spinning ? (
+              <Text
+                style={[styles.result, { color: theme.colors.dice.accent }]}
+              >
+                {t("roulette.spinning")}
+              </Text>
+            ) : result ? (
+              result.map(({ listIndex, option }) => (
+                <View key={listIndex} style={styles.resultBadge}>
+                  <Ribbon
+                    size={176}
+                    color={theme.colors.dice.accent}
+                    strokeColor={theme.colors.background}
+                    style={styles.resultRibbon}
+                  />
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.resultBadgeText,
+                      {
+                        color: theme.colors.background,
+                      },
+                    ]}
+                  >
+                    {option}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text
+                style={[styles.result, { color: theme.colors.dice.accent }]}
+              >
+                {t("roulette.waiting")}
+              </Text>
+            )}
+          </View>
         </View>
 
         <View style={styles.optionsSection}>
-          <Text style={styles.optionsLabel}>{t("roulette.optionsLabel")}</Text>
+          <View style={styles.optionsHeading}>
+            <Text style={styles.optionsLabel}>
+              {t("roulette.optionsLabel")}
+            </Text>
+            {config.lists.length > 1 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("roulette.removeListAccessibility", {
+                  number: config.activeListIndex + 1,
+                })}
+                disabled={spinning || !optionsLoaded}
+                onPress={removeActiveList}
+                style={({ pressed }) => [
+                  styles.removeListButton,
+                  { borderColor: theme.colors.dice.accent },
+                  pressed && styles.buttonPressed,
+                  (spinning || !optionsLoaded) && styles.buttonDisabled,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.removeListButtonText,
+                    { color: theme.colors.dice.accent },
+                  ]}
+                >
+                  {t("roulette.removeListButton")}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          <ScrollView
+            horizontal
+            contentContainerStyle={styles.listSelector}
+            showsHorizontalScrollIndicator={false}
+          >
+            {config.lists.map((_, index) => {
+              const isSelected = index === config.activeListIndex;
+              return (
+                <Pressable
+                  key={index}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("roulette.selectListAccessibility", {
+                    number: index + 1,
+                  })}
+                  accessibilityState={{
+                    selected: isSelected,
+                    disabled: spinning || !optionsLoaded,
+                  }}
+                  disabled={spinning || !optionsLoaded}
+                  onPress={() => selectList(index)}
+                  style={({ pressed }) => [
+                    styles.listTab,
+                    {
+                      backgroundColor: isSelected
+                        ? theme.colors.dice.accent
+                        : theme.colors.background,
+                      borderColor: theme.colors.dice.accent,
+                    },
+                    pressed && styles.buttonPressed,
+                    (spinning || !optionsLoaded) && styles.buttonDisabled,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.listTabText,
+                      {
+                        color: isSelected
+                          ? theme.colors.background
+                          : theme.colors.dice.accent,
+                      },
+                    ]}
+                  >
+                    {t("roulette.listLabel", { number: index + 1 })}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {config.lists.length < MAX_LISTS && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("roulette.addListAccessibility")}
+                disabled={spinning || !optionsLoaded}
+                onPress={addList}
+                style={({ pressed }) => [
+                  styles.addListButton,
+                  { borderColor: theme.colors.dice.accent },
+                  pressed && styles.buttonPressed,
+                  (spinning || !optionsLoaded) && styles.buttonDisabled,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.addListButtonText,
+                    { color: theme.colors.dice.accent },
+                  ]}
+                >
+                  +
+                </Text>
+              </Pressable>
+            )}
+          </ScrollView>
           <ScrollView
             horizontal
             contentContainerStyle={styles.optionList}
@@ -244,13 +454,13 @@ export default function RouletteScreen() {
                 accessibilityLabel={t("roulette.removeName", {
                   name: option,
                 })}
-                accessibilityState={{ disabled: !optionsLoaded }}
-                disabled={!optionsLoaded}
+                accessibilityState={{ disabled: spinning || !optionsLoaded }}
+                disabled={spinning || !optionsLoaded}
                 onPress={() => removeName(option)}
                 style={[
                   styles.optionChip,
                   { borderColor: theme.colors.dice.accent },
-                  !optionsLoaded && styles.buttonDisabled,
+                  (spinning || !optionsLoaded) && styles.buttonDisabled,
                 ]}
               >
                 <Text
@@ -269,8 +479,12 @@ export default function RouletteScreen() {
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t("roulette.accessibility")}
-            disabled={spinning || !optionsLoaded}
+            accessibilityLabel={t(
+              config.lists.length > 1
+                ? "roulette.spinAllAccessibility"
+                : "roulette.accessibility",
+            )}
+            disabled={spinning || !optionsLoaded || !hasOptions}
             onPress={spin}
             style={({ pressed }) => [
               styles.spinButton,
@@ -279,11 +493,18 @@ export default function RouletteScreen() {
                 shadowColor: theme.colors.dice.accent,
               },
               pressed && !spinning && optionsLoaded && styles.buttonPressed,
-              (spinning || !optionsLoaded) && styles.buttonDisabled,
+              (spinning || !optionsLoaded || !hasOptions) &&
+                styles.buttonDisabled,
             ]}
           >
             <Text style={styles.spinButtonText}>
-              {spinning ? t("roulette.spinning") : t("roulette.spinButton")}
+              {spinning
+                ? t("roulette.spinning")
+                : t(
+                    config.lists.length > 1
+                      ? "roulette.spinAllButton"
+                      : "roulette.spinButton",
+                  )}
             </Text>
           </Pressable>
           <Text style={styles.helper}>{t("roulette.helper")}</Text>

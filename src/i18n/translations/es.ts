@@ -80,7 +80,14 @@ const es: Record<TranslationKey, string> = {
   "roulette.subtitle": "Gira la ruleta y descubre dónde cae.",
   "roulette.waiting": "LA RULETA ES TUYA",
   "roulette.spinning": "GIRANDO...",
-  "roulette.optionsLabel": "OPCIONES · TOCA UN NOMBRE PARA QUITARLO",
+  "roulette.spinAllButton": "GIRAR",
+  "roulette.spinAllAccessibility": "Girar la ruleta",
+  "roulette.optionsLabel": "OPCIONES · TOCA PARA QUITAR",
+  "roulette.listLabel": "LISTA {number}",
+  "roulette.selectListAccessibility": "Seleccionar lista {number}",
+  "roulette.addListAccessibility": "Añadir una lista de opciones",
+  "roulette.removeListButton": "QUITAR LISTA",
+  "roulette.removeListAccessibility": "Quitar lista {number}",
   "roulette.addNameTitle": "AÑADIR UN NOMBRE",
   "roulette.cancelButton": "CANCELAR",
   "roulette.closeAddNameAccessibility": "Cerrar el diálogo para añadir nombre",
@@ -92,7 +99,7 @@ const es: Record<TranslationKey, string> = {
   "roulette.removeName": "Quitar {name} de la ruleta",
   "roulette.accessibility": "Girar la ruleta",
   "roulette.spinButton": "GIRAR RULETA",
-  "roulette.helper": "NÚMEROS 0–36 · AÑADE NOMBRES ARRIBA",
+  "roulette.helper": "AÑADE OPCIONES ARRIBA · GIRA PARA ELEGIR",
 };
 
 export default es;
