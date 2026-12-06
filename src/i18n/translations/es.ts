@@ -25,6 +25,7 @@ const es: Record<TranslationKey, string> = {
   "settings.purple": "Morado neón",
   "settings.orange": "Naranja neón",
   "settings.blue": "Azul neón",
+  "settings.yellow": "Amarillo neón",
   "coin.eyebrow": "EL CLÁSICO",
   "coin.title": "LANZAR MONEDA",
   "coin.subtitle": "Déjaselo al universo.",

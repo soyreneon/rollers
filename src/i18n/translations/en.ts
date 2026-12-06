@@ -23,6 +23,7 @@ const en = {
   "settings.purple": "Neon Purple",
   "settings.orange": "Neon Orange",
   "settings.blue": "Neon Blue",
+  "settings.yellow": "Neon Yellow",
   "coin.eyebrow": "THE CLASSIC",
   "coin.title": "COIN FLIP",
   "coin.subtitle": "Leave it to the universe.",

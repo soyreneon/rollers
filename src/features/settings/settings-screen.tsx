@@ -3,8 +3,8 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { BackButton } from "@/components/atoms/back-button";
 import { ScreenFrame } from "@/components/templates/screen-frame";
-import { colorPresets, type ColorPresetId } from "@/constants/color-presets";
 import { useAppConfig } from "@/config/app-config-provider";
+import { colorPresets, type ColorPresetId } from "@/constants/color-presets";
 import type { TranslationKey } from "@/i18n";
 import { useTranslation } from "@/i18n/use-translation";
 import { useAppTheme } from "@/theme/use-app-theme";
@@ -18,6 +18,7 @@ const colorNameKeys: Record<ColorPresetId, TranslationKey> = {
   purple: "settings.purple",
   orange: "settings.orange",
   blue: "settings.blue",
+  yellow: "settings.yellow",
 };
 
 function ColorChoices({

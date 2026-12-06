@@ -101,7 +101,7 @@ export const colorPresets = [
   },
   {
     id: "blue",
-    accent: "#5D8BFF",
+    accent: "#00BFFF",
     background: "#000000",
     coin: {
       surface: "#151C2B",
@@ -116,7 +116,27 @@ export const colorPresets = [
       face: "#000000",
       faceLight: "#000000",
       faceDark: "#000000",
-      ink: "#5D8BFF",
+      ink: "#00BFFF",
+    },
+  },
+  {
+    id: "yellow",
+    accent: "#fcff5f",
+    background: "#000000",
+    coin: {
+      surface: "#292b15",
+      glow: "#4b501c",
+      inner: "#fffedf",
+      outline: "#a7ac3d",
+      ink: "#595917",
+    },
+    dice: {
+      surface: "#292b15",
+      glow: "#4b501c",
+      face: "#000000",
+      faceLight: "#000000",
+      faceDark: "#000000",
+      ink: "#fcff5f",
     },
   },
 ] as const;
