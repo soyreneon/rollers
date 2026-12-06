@@ -183,8 +183,8 @@ export default function RouletteScreen() {
                   stroke={theme.colors.dice.accent}
                   strokeWidth={2}
                 />
-                {Array.from({ length: 12 }, (_, index) => (
-                  <G key={index} transform={`rotate(${index * 30} 64 64)`}>
+                {Array.from({ length: 8 }, (_, index) => (
+                  <G key={index} transform={`rotate(${index * 45} 64 64)`}>
                     <Line
                       x1={64}
                       y1={4}
